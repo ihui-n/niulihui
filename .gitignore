@@ -1,0 +1,45 @@
+# ========== 编译输出目录（不提交） ==========
+Output/
+Listing/
+
+# ========== 编译中间文件 ==========
+*.o
+*.obj
+*.d
+*.crf
+*.dep
+*.lnp
+*.htm
+*.map
+*.sct
+*.lst
+*.hex
+*.axf
+*.bin
+*.bak
+*.log
+*.tmp
+*.temp
+*.build_log.htm
+
+# ========== Keil 个人配置（不提交，保留 .uvprojx 工程文件） ==========
+*.uvopt
+*.uvoptx
+*.uvgui.*
+*.uvguix.*
+*.uvproj.saved_uv4
+*.dbgconf
+JLinkSettings.ini
+JLink Regs CM3.txt
+keilkill.bat
+
+# ========== 编辑器 / 系统 ==========
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+Thumbs.db
+.DS_Store
+._*
+ehthumbs.db
