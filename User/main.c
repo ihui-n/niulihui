@@ -1,5 +1,5 @@
 /**
- * Board : Wildfire STM32F103ZE (Badao V2)
+ * Board : Wildfire STM32F103ZE (Zhinan / 指南者)
  * Lib   : STM32F10x Standard Peripheral Library
  *
  * Function (no blocking delay, SysTick time base only):
