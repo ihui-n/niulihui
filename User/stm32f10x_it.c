@@ -25,7 +25,9 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "stm32f10x_it.h"
-#include "systick.h"
+#include "key.h"
+#include "app.h"
+#include "timer.h"
 
 /** @addtogroup STM32F10x_StdPeriph_Template
   * @{
@@ -135,27 +137,52 @@ void PendSV_Handler(void)
   * @param  None
   * @retval None
   */
-void SysTick_Handler(void)
-{
-    SysTick_IncTick();
-}
-
-
 /******************************************************************************/
 /*                 STM32F10x Peripherals Interrupt Handlers                   */
-/*  Add here the Interrupt Handler for the used peripheral(s) (PPP), for the  */
-/*  available peripheral interrupt handler's name please refer to the startup */
-/*  file (startup_stm32f10x_xx.s).                                            */
 /******************************************************************************/
 
 /**
-  * @brief  This function handles PPP interrupt request.
-  * @param  None
-  * @retval None
+  * @brief  TIM2 1 ms update interrupt: time base + LED colour scheduler.
   */
-/*void PPP_IRQHandler(void)
+void TIM2_IRQHandler(void)
 {
-}*/
+    if (TIM_GetITStatus(TIM2, TIM_IT_Update) != RESET)
+    {
+        TIM_ClearITPendingBit(TIM2, TIM_IT_Update);
+        TIMER_IncTick();
+        APP_OnTick();
+    }
+}
+
+/**
+  * @brief  EXTI line 0 (K1 / PA0): toggle LED.
+  */
+void EXTI0_IRQHandler(void)
+{
+    if (EXTI_GetITStatus(K1_EXTI_LINE) != RESET)
+    {
+        EXTI_ClearITPendingBit(K1_EXTI_LINE);
+        if (KEY1_PressedIRQ() == 1U)
+        {
+            APP_OnKey1IRQ();
+        }
+    }
+}
+
+/**
+  * @brief  EXTI lines 10..15 (K2 / PC13 -> line 13): toggle buzzer.
+  */
+void EXTI15_10_IRQHandler(void)
+{
+    if (EXTI_GetITStatus(K2_EXTI_LINE) != RESET)
+    {
+        EXTI_ClearITPendingBit(K2_EXTI_LINE);
+        if (KEY2_PressedIRQ() == 1U)
+        {
+            APP_OnKey2IRQ();
+        }
+    }
+}
 
 /**
   * @}

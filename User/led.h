@@ -1,5 +1,5 @@
 /**
- * led.h - RGB LED driver for Wildfire F103 Badao V2
+ * led.h - RGB LED driver for Wildfire F103 Zhinan (指南者)
  *
  *   Common-anode RGB LED -> PB5(red) / PB0(green) / PB1(blue).
  *   Low level turns a channel on. K1 toggles the LED; while it is on,

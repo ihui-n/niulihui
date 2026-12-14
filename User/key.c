@@ -1,66 +1,39 @@
 /**
- * key.c - Key driver (K1 / K2) with non-blocking 20 ms debounce.
- * Uses the SysTick millisecond time base; no blocking delay is used.
+ * key.c - EXTI external-interrupt keys with non-blocking de-bounce.
+ *
+ * A rising edge means the key was pressed (board circuit pulls the GPIO
+ * high on press). The 20 ms de-bounce uses the TIMER millisecond tick,
+ * so no blocking delay is used anywhere.
  */
 #include "key.h"
-#include "systick.h"
+#include "timer.h"
 
-typedef struct
+static volatile uint32_t s_k1_last_irq = 0U;
+static volatile uint32_t s_k2_last_irq = 0U;
+
+static uint8_t KEY_DebounceIRQ(volatile uint32_t *last_irq)
 {
-    uint8_t  stable;      /* debounced level */
-    uint8_t  last_raw;    /* last raw sample */
-    uint8_t  edge;        /* pending press edge */
-    uint32_t change_tick; /* time of the last raw-level change */
-} key_t;
+    uint32_t now = TIMER_GetTick();
 
-static key_t k1;
-static key_t k2;
-
-static void KEY_InitOne(key_t *k)
-{
-    k->stable      = 0U;
-    k->last_raw    = 0U;
-    k->edge        = 0U;
-    k->change_tick = 0U;
-}
-
-static void KEY_ProcessOne(key_t *k, uint8_t raw, uint32_t now)
-{
-    if (raw != k->last_raw)
+    if ((uint32_t)(now - *last_irq) < KEY_DEBOUNCE_MS)
     {
-        k->last_raw    = raw;
-        k->change_tick = now;
+        return 0U;   /* within de-bounce window, ignore this edge */
     }
 
-    if ((uint32_t)(now - k->change_tick) >= KEY_DEBOUNCE_MS)
-    {
-        if (raw != k->stable)
-        {
-            k->stable = raw;
-            if (k->stable == 1U)
-            {
-                k->edge = 1U;   /* stable press edge */
-            }
-        }
-    }
-}
-
-static uint8_t KEY_TakeEdge(key_t *k)
-{
-    uint8_t e = k->edge;
-    k->edge = 0U;
-    return e;
+    *last_irq = now;
+    return 1U;       /* accepted press */
 }
 
 void KEY_Init(void)
 {
     GPIO_InitTypeDef gpio;
+    EXTI_InitTypeDef exti;
+    NVIC_InitTypeDef nvic;
 
-    KEY_InitOne(&k1);
-    KEY_InitOne(&k2);
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOC |
+                           RCC_APB2Periph_AFIO, ENABLE);
 
-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOC, ENABLE);
-
+    /* GPIO: floating input, the board provides the pull resistors */
     gpio.GPIO_Mode  = GPIO_Mode_IN_FLOATING;
     gpio.GPIO_Speed = GPIO_Speed_50MHz;
 
@@ -69,32 +42,34 @@ void KEY_Init(void)
 
     gpio.GPIO_Pin = K2_PIN;
     GPIO_Init(K2_GPIO, &gpio);
+
+    /* Route PA0 -> EXTI0 and PC13 -> EXTI13 */
+    GPIO_EXTILineConfig(K1_GPIO_SRC, K1_PIN_SRC);
+    GPIO_EXTILineConfig(K2_GPIO_SRC, K2_PIN_SRC);
+
+    exti.EXTI_Line    = K1_EXTI_LINE | K2_EXTI_LINE;
+    exti.EXTI_Mode    = EXTI_Mode_Interrupt;
+    exti.EXTI_Trigger = EXTI_Trigger_Rising;   /* press = high level */
+    exti.EXTI_LineCmd = ENABLE;
+    EXTI_Init(&exti);
+
+    nvic.NVIC_IRQChannelPreemptionPriority = 0x00;
+    nvic.NVIC_IRQChannelSubPriority        = 0x00;
+    nvic.NVIC_IRQChannelCmd                = ENABLE;
+
+    nvic.NVIC_IRQChannel = K1_EXTI_IRQn;   /* EXTI0_IRQn */
+    NVIC_Init(&nvic);
+
+    nvic.NVIC_IRQChannel = K2_EXTI_IRQn;   /* EXTI15_10_IRQn */
+    NVIC_Init(&nvic);
 }
 
-void KEY_Process(void)
+uint8_t KEY1_PressedIRQ(void)
 {
-    uint32_t now = SysTick_GetTick();
-
-    KEY_ProcessOne(&k1, K1_IS_PRESSED() ? 1U : 0U, now);
-    KEY_ProcessOne(&k2, K2_IS_PRESSED() ? 1U : 0U, now);
+    return KEY_DebounceIRQ(&s_k1_last_irq);
 }
 
-uint8_t KEY1_PressEdge(void)
+uint8_t KEY2_PressedIRQ(void)
 {
-    return KEY_TakeEdge(&k1);
-}
-
-uint8_t KEY2_PressEdge(void)
-{
-    return KEY_TakeEdge(&k2);
-}
-
-uint8_t KEY1_IsDown(void)
-{
-    return k1.stable;
-}
-
-uint8_t KEY2_IsDown(void)
-{
-    return k2.stable;
+    return KEY_DebounceIRQ(&s_k2_last_irq);
 }

@@ -1,9 +1,11 @@
 /**
- * key.h - Key driver (K1 / K2) for Wildfire F103 Badao V2
+ * key.h - Key driver based on EXTI external interrupts (Wildfire Zhinan).
  *
- *   K1 -> PA0, pressed = high level
- *   K2 -> PC13, pressed = high level
- *   Non-blocking 20 ms debounce based on the SysTick millisecond time base.
+ *   K1 -> PA0  -> EXTI_Line0   (pressed = high level, rising edge)
+ *   K2 -> PC13 -> EXTI_Line13  (pressed = high level, rising edge)
+ *
+ * De-bouncing is non-blocking: the ISR timestamps each edge using the
+ * TIMER millisecond tick and ignores further edges within KEY_DEBOUNCE_MS.
  */
 #ifndef __KEY_H
 #define __KEY_H
@@ -12,19 +14,22 @@
 
 #define K1_GPIO          GPIOA
 #define K1_PIN           GPIO_Pin_0
+#define K1_GPIO_SRC      GPIO_PortSourceGPIOA
+#define K1_PIN_SRC       GPIO_PinSource0
+#define K1_EXTI_LINE     EXTI_Line0
+#define K1_EXTI_IRQn     EXTI0_IRQn
+
 #define K2_GPIO          GPIOC
 #define K2_PIN           GPIO_Pin_13
-
-#define K1_IS_PRESSED()  (GPIO_ReadInputDataBit(K1_GPIO, K1_PIN) == Bit_SET)
-#define K2_IS_PRESSED()  (GPIO_ReadInputDataBit(K2_GPIO, K2_PIN) == Bit_SET)
+#define K2_GPIO_SRC      GPIO_PortSourceGPIOC
+#define K2_PIN_SRC       GPIO_PinSource13
+#define K2_EXTI_LINE     EXTI_Line13
+#define K2_EXTI_IRQn     EXTI15_10_IRQn
 
 #define KEY_DEBOUNCE_MS  20U
 
 void    KEY_Init(void);
-void    KEY_Process(void);       /* Call once per loop, refresh debounce/edges */
-uint8_t KEY1_PressEdge(void);    /* 1 = K1 was just pressed (edge), consumes it */
-uint8_t KEY2_PressEdge(void);    /* 1 = K2 was just pressed (edge), consumes it */
-uint8_t KEY1_IsDown(void);
-uint8_t KEY2_IsDown(void);
+uint8_t KEY1_PressedIRQ(void);  /* call inside EXTI0_IRQHandler */
+uint8_t KEY2_PressedIRQ(void);  /* call inside EXTI15_10_IRQHandler */
 
 #endif /* __KEY_H */
