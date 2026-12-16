@@ -1,0 +1,88 @@
+野火指南者 STM32F103VET6 —— 室内温湿度检测程序 使用说明
+================================================================
+
+【程序功能】
+- DHT11 温湿度传感器采集（数据线 PE6，指南者板载 DHT11 接口）
+- 每 2 秒采集一次，同时输出到两个地方：
+  1) 串口 USART1(PA9/PA10) 115200 -> 板载 CH340 -> 野火多功能调试助手
+  2) 板载 2.8/3.2 寸 ILI9341 液晶屏（FSMC 驱动）
+- 编译验证：Keil MDK5 ARMCC，0 错误 0 警告
+
+
+【一、接线（关键）】
+根据你提供的《野火_指南者原理图》，板上已预留 DHT11/DS18B20 接口，
+原理图第 3 页明确标注：PE6 = DHT11/DS18B20 数据线。
+
+DHT11 模块引脚（你手里拿着的三根线模块）：
+  红线  VCC  -> 开发板 3V3
+  黑线  GND  -> 开发板 GND
+  黄/橙线 DATA -> 开发板 PE6
+
+注意：如果模块是 4 针（VDD/DATA/NC/GND），按模块丝印接，
+      DATA 接 PE6，VDD 接 3V3，GND 接 GND，NC 悬空。
+      PE6 在原理图上与板载 DHT11 接口相连（U16）。
+
+如果你把模块插在板上的一个 4P 座（U16），注意座子的线序：
+  1=VDD  2=DATA  3=NC/GND  4=GND，DATA 那条对准 PE6 网络。
+
+
+【二、用 mcuisp 烧录 HEX】
+1. 用 USB 线连接开发板的 USB 转串口口（CH340）到电脑，
+   安装好 CH340 驱动后，设备管理器会出现一个 COM 口（如 COM3/COM5）。
+2. 打开 mcuisp（MCUISP / ISP 下载工具）：
+   - 端口：选择刚识别的 COM 口
+   - 波特率：选 115200（或 57600，mcuisp 常用 115200）
+   - 芯片：STM32F103VET6（Flash 512K）
+   - 点击「打开程序文件」，选择：
+       Output\DHT11_TempHumi.hex
+   - 勾选「编程后运行」
+3. 点击「开始编程」。指南者板载一键下载电路（DTR/RTS 自动控制
+   BOOT0 和复位），无需手动拨 BOOT0 开关，mcuisp 会自动进入
+   ISP 模式并烧录。
+4. 出现「编程成功」后，程序自动运行。
+
+
+【三、用野火多功能调试助手查看数据】
+1. 打开「野火多功能调试助手」（串口调试助手）。
+2. 串口设置：
+   - 端口号：与 mcuisp 相同的 COM 口（烧录后 mcuisp 会释放串口，
+     如果被占用请先关闭 mcuisp 的串口）
+   - 波特率：115200
+   - 数据位 8，停止位 1，校验位 None，流控 None
+3. 点击「打开串口」。
+4. 每 2 秒会打印一次温湿度，例如：
+
+   [OK] DHT11 read success, count=0
+   Humidity : 52.0 %RH
+   Temperature : 25.0 C
+   Checksum : 0x4D
+
+   同时 LCD 屏幕上会显示 INDOOR TEMP/HUMI、TEMP 和 HUMI 数值。
+
+
+【四、常见问题】
+1. 一直打印 "[ERROR] DHT11 read failed"：
+   - 检查 DATA 是否接在 PE6（不是 PB12！）
+   - 检查 VCC 接 3V3、GND 接 GND，不要接反
+   - DHT11 模块 DATA 线上应有 4.7k 上拉电阻（野火模块已自带）
+   - 采集间隔必须 >= 2 秒，程序已遵守
+2. LCD 不亮：
+   - 确认屏幕是野火配套的 FSMC 并口屏（ILI9341）
+   - 背光 PD12 为低电平点亮，程序已处理
+3. Keil 里想改引脚：
+   - 打开 User\dht11.h，修改 DHT11_GPIO_PORT / DHT11_GPIO_CLK /
+     DHT11_GPIO_PIN 三个宏即可（同时改 dht11.c 里的 CRL_SHIFT）
+4. 用 Keil 重新编译：
+   - 双击 DHT11_TempHumi.uvprojx，点 Build（F7），
+     Output\DHT11_TempHumi.hex 会自动更新，可直接给 mcuisp 用。
+
+
+【五、文件说明】
+  DHT11_TempHumi.uvprojx   Keil MDK5 工程（可直接打开重编译）
+  Output\DHT11_TempHumi.hex 可烧录固件（FLASH 0x08000000，mcuisp 用这个）
+  User\main.c              主程序：2 秒周期采集 + 串口/LCD 输出
+  User\dht11.c/h           DHT11 单总线驱动（PE6）
+  User\usart.c/h           USART1 115200 + printf 重定向
+  User\lcd.c/h             ILI9341 FSMC 驱动 + 字符显示
+  User\delay.c/h           SysTick 微秒/毫秒延时
+  CMSIS\                   芯片头文件与启动文件（工程自包含）
